@@ -142,6 +142,8 @@ class Publication:
     grants: list[Award] = field(repr=False)
     supersedes_link: str | None
     supersedes: Publication | None = field(repr=False)
+    superseded_by_link: str | None
+    superseded_by: Publication | None = field(repr=False)
     stage: str | None
     sources: list[str]
     notes: str | None
@@ -383,6 +385,7 @@ def _publication(note: Note, f: _Fields) -> Publication:
         pmid=f.str("pmid"), pmcid=f.str("pmcid"), url=f.str("url"), scholar_id=f.str("scholar_id"),
         citations=f.int("citations"), citations_as_of=f.day("citations_as_of"),
         grant_links=f.strs("grants"), grants=[], supersedes_link=f.str("supersedes"), supersedes=None,
+        superseded_by_link=f.str("superseded_by"), superseded_by=None,
         stage=f.str("stage"), sources=f.strs("sources"), notes=f.str("notes"),
     )
 
@@ -488,6 +491,7 @@ def load(config: Config) -> VaultData:
         pub.journal = resolve.one(pub.note, "journal", pub.journal_link, "journals")
         pub.grants = resolve.many(pub.note, "grants", pub.grant_links, "awards")
         pub.supersedes = resolve.one(pub.note, "supersedes", pub.supersedes_link, "publications")
+        pub.superseded_by = resolve.one(pub.note, "superseded_by", pub.superseded_by_link, "publications")
     for pres in data.presentations:
         pres.event = resolve.one(pres.note, "event", pres.event_link, "conferences")
         pres.grants = resolve.many(pres.note, "grants", pres.grant_links, "awards")
@@ -579,6 +583,33 @@ def _validate_supersedes(data: VaultData, out: list[Problem]) -> None:
         if prev is pub:
             names = " -> ".join(p.note.name for p in [*path, pub])
             out.append(Problem(pub.note.path, "supersedes", f"forms a cycle: {names}"))
+    _validate_superseded_by(data, out)
+
+
+def _validate_superseded_by(data: VaultData, out: list[Problem]) -> None:
+    """`superseded_by` is the reverse of `supersedes` and must agree with it, in both directions.
+
+    Every problem is reported on the superseded note, the one whose `superseded_by` is wrong or missing.
+    A link that did not resolve was already reported by the resolver and is not reported again.
+    """
+    successors: dict[int, list[Publication]] = {}
+    for pub in data.publications:
+        if pub.supersedes is not None and pub.supersedes is not pub:
+            successors.setdefault(id(pub.supersedes), []).append(pub)
+    for pub in data.publications:
+        later = pub.superseded_by
+        if later is pub:
+            out.append(Problem(pub.note.path, "superseded_by", "links to this note itself"))
+            continue
+        if later is not None and later.supersedes is not pub:
+            out.append(Problem(pub.note.path, "superseded_by", f"{later.note.name} does not supersede this note"))
+        for succ in successors.get(id(pub), []):
+            if later is succ:
+                continue
+            if later is None and pub.superseded_by_link is None:
+                out.append(Problem(pub.note.path, "superseded_by", f"missing: {succ.note.name} supersedes this note"))
+            elif later is not None and later.supersedes is pub:
+                out.append(Problem(pub.note.path, "superseded_by", f"{succ.note.name} also supersedes this note"))
 
 
 def _validate_presentations(data: VaultData, out: list[Problem], ambiguous: Callable[[Any, str, list[str]], None]) -> None:

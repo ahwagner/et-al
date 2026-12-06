@@ -237,3 +237,39 @@ def test_supersedes_cycle(vault_path):
 def test_supersedes_chain_is_fine(vault_path):
     edit(vault_path, PUBS, "2026 Cat-VRS preprint.md", "supersedes:\n", 'supersedes: "[[2016 SAT1]]"\n')
     assert ("2026 Cat-VRS preprint.md", "supersedes") not in problems(vault_path)
+
+
+PREPRINT = "2026 Cat-VRS preprint.md"
+BACKLINK = 'superseded_by: "[[2026 Cat-VRS]]"\n'
+
+
+def test_superseded_by_missing(vault_path):
+    edit(vault_path, PUBS, PREPRINT, BACKLINK, "superseded_by:\n")
+    assert one(problems(vault_path), PREPRINT, "superseded_by") == "missing: 2026 Cat-VRS supersedes this note"
+
+
+def test_superseded_by_without_supersedes(vault_path):
+    edit(vault_path, PUBS, "2026 Cat-VRS.md", 'supersedes: "[[2026 Cat-VRS preprint]]"', "supersedes:")
+    probs = problems(vault_path)
+    assert one(probs, PREPRINT, "superseded_by") == "2026 Cat-VRS does not supersede this note"
+    assert ("2026 Cat-VRS.md", "supersedes") not in probs
+
+
+def test_superseded_by_names_the_wrong_note(vault_path):
+    edit(vault_path, PUBS, PREPRINT, BACKLINK, 'superseded_by: "[[2016 SAT1]]"\n')
+    assert one(problems(vault_path), PREPRINT, "superseded_by") == "2016 SAT1 does not supersede this note"
+
+
+def test_superseded_by_itself(vault_path):
+    edit(vault_path, PUBS, PREPRINT, BACKLINK, 'superseded_by: "[[2026 Cat-VRS preprint]]"\n')
+    assert "itself" in one(problems(vault_path), PREPRINT, "superseded_by")
+
+
+def test_superseded_by_unresolved_is_reported_once(vault_path):
+    edit(vault_path, PUBS, PREPRINT, BACKLINK, 'superseded_by: "[[Missing paper]]"\n')
+    assert one(problems(vault_path), PREPRINT, "superseded_by") == "no note named 'Missing paper' in Outputs/Publications"
+
+
+def test_two_notes_supersede_one_preprint(vault_path):
+    edit(vault_path, PUBS, "2016 SAT1.md", "supersedes:\n", 'supersedes: "[[2026 Cat-VRS preprint]]"\n')
+    assert one(problems(vault_path), PREPRINT, "superseded_by") == "2016 SAT1 also supersedes this note"

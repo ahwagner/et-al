@@ -58,7 +58,7 @@ Before creating a note, look for one that already describes the same thing. Iden
 
 A match on a normalized title alone is a candidate, not a certainty. Compare one more field (first author, journal, event) before merging. When you are not sure, create nothing: list the pair on the queue.
 
-A preprint and its published version are two notes. If a source lists only one of them, match to that one. Link them through `supersedes` on the published note when both exist.
+A preprint and its published version are two notes. If a source lists only one of them, match to that one. Link them through `supersedes` on the published note and `superseded_by` on the preprint when both exist.
 
 ## A5. Merge
 

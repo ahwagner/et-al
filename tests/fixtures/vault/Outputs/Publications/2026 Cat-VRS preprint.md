@@ -25,6 +25,7 @@ citations: 3
 citations_as_of: 2026-10-30
 grants: []
 supersedes:
+superseded_by: "[[2026 Cat-VRS]]"
 stage:
 sources: []
 notes:
