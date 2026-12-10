@@ -21,6 +21,7 @@ def test_links_resolve(data):
     talk = data.by_name["presentations"]["2026-08-03 ClinVar automation CGC"]
     assert talk.location == "Houston, TX"
     assert data.by_name["publications"]["2026 Cat-VRS"].supersedes.note.name == "2026 Cat-VRS preprint"
+    assert data.by_name["publications"]["2026 Cat-VRS preprint"].superseded_by.note.name == "2026 Cat-VRS"
 
 def test_coercion_of_bare_yaml_values(data):
     pub = data.by_name["publications"]["2013 Exon-level expression"]

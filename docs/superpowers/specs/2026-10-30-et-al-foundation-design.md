@@ -68,6 +68,7 @@ Publication  --journal-->      Journal
 Publication  --grants-->       Award (many)
 Publication  --authors-->      printed names, resolved to People through aliases
 Publication  --supersedes-->   Publication (preprint)
+Publication  --superseded_by--> Publication (published version), the reverse of supersedes
 Presentation --event-->        Conference
 Presentation --presenters-->   People (many), or plain names
 Presentation --grants-->       Award (many)
@@ -177,6 +178,7 @@ grants:
   - "[[CIViC U24]]"
   - "[[R35]]"
 supersedes:              # wikilink to the preprint note this published version replaces
+superseded_by:           # on a preprint: wikilink to the note for the version that replaces it
 stage:                   # career stage override, by name from etal.yaml; set when the work predates its publication date
 sources:                 # where the record's values came from, one line per source, newest last
   - PubMed record, 2026-10-31
@@ -193,7 +195,7 @@ Rules:
 - `sources` is optional on every output note type (publication, presentation, honor). It is provenance for merges, written by Wheatley during imports and by `etal sync` when it changes a value. Reports ignore it.
 - `title`, `format`, `status`, `date`, `authors`, `journal` are required. `journal` must resolve to a `Journals/` note. A white paper, dataset, or software release with no venue uses a journal note for its host (Zenodo, GitHub, the publishing body) so the rule has no exceptions.
 - `authors` entries are the printed form. Matching a printed name to a `People/` note goes through that note's `aliases`.
-- A preprint and its published version are two notes. The published note links the preprint through `supersedes`. The citation report counts the published note and folds the preprint's citations into it only when `etal.yaml` sets `merge_superseded: true` (default false, matching how Scholar usually lists them separately).
+- A preprint and its published version are two notes. The published note links the preprint through `supersedes`, and the preprint links back through `superseded_by`, so each note names the other. `etal validate` checks that the two agree: a note named in `supersedes` must name the superseding note in `superseded_by`, and a note named in `superseded_by` must list this note in `supersedes`. `supersedes` stays the link the reports follow. The citation report counts the published note and folds the preprint's citations into it only when `etal.yaml` sets `merge_superseded: true` (default false, matching how Scholar usually lists them separately).
 - `pmid` and `volume` are quoted so YAML keeps them as strings.
 - A publication's career stage is the stage in `career_stages` whose range contains `date`, unless `stage` names one. The override exists because the sheet files work by where it was done: the 2016 SAT1 paper is predoctoral work published a year into the postdoc. `etal validate` rejects a `stage` that names no configured stage.
 - Authorship flags are derived, never stored. For a person P with aliases A:
@@ -352,7 +354,8 @@ Creates `etal.yaml` with defaults, any configured folder that is missing, the tw
 Parses every note in the configured folders. Checks:
 
 - required properties present, enumerated values valid, dates parse;
-- every wikilink in `journal`, `event`, `grants`, `presenters`, `recipient`, `supersedes`, `related` resolves to a note in the expected folder;
+- every wikilink in `journal`, `event`, `grants`, `presenters`, `recipient`, `supersedes`, `superseded_by`, `related` resolves to a note in the expected folder;
+- `supersedes` and `superseded_by` agree, as described under the publication note;
 - a presentation's `date` falls within its event's `start` and `end` when those are set;
 - no two publication notes share a DOI, PMID, or `scholar_id`; no two journal notes share an ISSN;
 - every author or presenter name that matches a `lab_member` alias resolves to exactly one person (a name matching two people is an error; a name matching none is fine).

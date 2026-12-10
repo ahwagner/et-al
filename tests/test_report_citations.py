@@ -68,6 +68,7 @@ def _write_earlier_preprint(vault_path):
     text = (pubs / "2026 Cat-VRS preprint.md").read_text()
     text = text.replace("scholar_id: cwG4QRAAAAAJ:catvrs1", "scholar_id:").replace("citations: 3", "citations: 7")
     text = text.replace("date: 2026-04-30", "date: 2026-01-15").replace("# Cat-VRS preprint", "# Cat-VRS preprint v1")
+    text = text.replace('superseded_by: "[[2026 Cat-VRS]]"', 'superseded_by: "[[2026 Cat-VRS preprint]]"')
     (pubs / "2026 Cat-VRS preprint v1.md").write_text(text)
     preprint = pubs / "2026 Cat-VRS preprint.md"
     preprint.write_text(preprint.read_text().replace("supersedes:\n", 'supersedes: "[[2026 Cat-VRS preprint v1]]"\n', 1))
