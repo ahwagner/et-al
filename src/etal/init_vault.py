@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from etal.config import CONFIG_NAME, DEFAULT_CONFIG_TEXT, DEFAULT_FOLDERS, load_config
+from etal.config import CONFIG_NAME, DEFAULT_CONFIG_TEXT, DEFAULT_FOLDERS, FILE_KEYS, load_config
 from etal.vault import exists, write_text
 
 _BASE_TEMPLATE = """\
@@ -64,8 +64,8 @@ def run(root: Path, dry_run: bool) -> list[Path]:
     else:
         folders = DEFAULT_FOLDERS
         wanted.append((config_path, DEFAULT_CONFIG_TEXT))
-    # "history" is a CSV file path, not a folder
-    wanted += [(root / folder, None) for key, folder in folders.items() if key != "history"]
+    # "history" and "summary" are CSV file paths, not folders; sync creates them
+    wanted += [(root / folder, None) for key, folder in folders.items() if key not in FILE_KEYS]
     for key, name, columns in (
         ("publications", "Publications", _PUBLICATION_COLUMNS),
         ("presentations", "Presentations", _PRESENTATION_COLUMNS),

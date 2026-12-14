@@ -23,7 +23,11 @@ DEFAULT_FOLDERS = {
     "awards": "Awards",
     "people": "People",
     "history": "Outputs/citation-history.csv",
+    "summary": "Outputs/citation-summary.csv",
 }
+
+# Keys of DEFAULT_FOLDERS that name a CSV file rather than a folder.
+FILE_KEYS = ("history", "summary")
 
 DEFAULT_CONFIG_TEXT = """\
 self: "[[Alex Wagner]]"
@@ -44,6 +48,7 @@ folders:                 # defaults shown; override only if the vault moves them
   awards: Awards
   people: People
   history: Outputs/citation-history.csv
+  summary: Outputs/citation-summary.csv
 """
 
 _WIKILINK = re.compile(r"^\[\[([^\]|]+?)(?:\|[^\]]*)?\]\]$")
@@ -85,6 +90,10 @@ class Config:
     @property
     def history_path(self) -> Path:
         return self.folder("history")
+
+    @property
+    def summary_path(self) -> Path:
+        return self.folder("summary")
 
     @property
     def stage_names(self) -> list[str]:

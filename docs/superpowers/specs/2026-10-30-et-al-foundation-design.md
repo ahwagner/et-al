@@ -52,6 +52,7 @@ Outputs/
   Publications.base     Bases table of publications (shipped by etal init)
   Presentations.base    Bases table of presentations
   citation-history.csv  append-only, written by etal sync scholar
+  citation-summary.csv  append-only profile metrics, written by etal sync scholar
   YYYY-Qn outputs.md    quarterly note, drafted by etal report quarter
 Journals/               one note per journal or preprint server
 Conferences/            existing: one note per event, gains properties
@@ -313,6 +314,7 @@ folders:                 # defaults shown; override only if the vault moves them
   awards: Awards
   people: People
   history: Outputs/citation-history.csv
+  summary: Outputs/citation-summary.csv
 ```
 
 ### Citation history
@@ -325,6 +327,17 @@ as_of,note,scholar_id,citations
 ```
 
 `note` is the note's basename without extension. The file is the source for any later time series or "citations gained this period" report.
+
+### Citation summary
+
+`Outputs/citation-summary.csv` (`folders.summary`), append-only, one row per sync run that could read the profile's "Cited by" box:
+
+```
+as_of,citations_all,citations_since,h_index_all,h_index_since,i10_all,i10_since,since_year,source
+2026-12-14,8401,6901,32,31,44,42,2021,Google Scholar
+```
+
+`_all` is Scholar's "All" column and `_since` its "Since <since_year>" column (Scholar moves that year forward; it is recorded per row). `source` is `Google Scholar`, or `Scholar fixture <file>` for a replay. Both CSV files are committed with the vault after each sync; they are the only record of past values.
 
 ### Bases views: the spreadsheet view over the notes
 
@@ -364,7 +377,7 @@ Prints one line per problem, `path: field: message`, then a count. This is also 
 
 ### `etal sync scholar`
 
-Fetches the profile named by `scholar_profile` with the `scholarly` library. One profile load returns every work with its title, year, and citation count, so the run makes a handful of requests.
+Fetches the profile named by `scholar_profile` with the `scholarly` library. One profile load returns every work with its title, year, and citation count, so the run makes a handful of requests. The citation summary table (Citations, h-index, i10-index; All and Since <year>) is parsed from the profile page `scholarly` already downloaded, so it adds no request. If the table is missing or not in the expected shape, the command prints a warning, writes no summary row, and carries on with the per-work sync.
 
 Matching, in order:
 
@@ -372,11 +385,11 @@ Matching, in order:
 2. Normalized title equality (lowercase, punctuation and whitespace collapsed, diacritics folded).
 3. Nothing else. Fuzzy matching is deliberately absent; near misses are reported for a human to resolve by adding `scholar_id`.
 
-For each match: set `citations` and `citations_as_of`, write `scholar_id` if missing, append a history row, and append "Google Scholar, YYYY-MM-DD" to `sources` if the last entry is not already a Scholar line. When `ETAL_SCHOLAR_FIXTURE` replays a recorded profile instead of the network, the command says so on its first line and the `sources` entry reads "Scholar fixture <file>, YYYY-MM-DD", so a replay can never pass for real Scholar data. Frontmatter is rewritten with the original key order and other properties untouched; an existing `sources` list is appended to in place. The body is never modified. The summary names every file written, including the history CSV.
+For each match: set `citations` and `citations_as_of`, write `scholar_id` if missing, append a history row, and append "Google Scholar, YYYY-MM-DD" to `sources` if the last entry is not already a Scholar line. When `ETAL_SCHOLAR_FIXTURE` replays a recorded profile instead of the network, the command says so on its first line and the `sources` entry reads "Scholar fixture <file>, YYYY-MM-DD", so a replay can never pass for real Scholar data. Frontmatter is rewritten with the original key order and other properties untouched; an existing `sources` list is appended to in place. The body is never modified. After the notes and the history, the summary row is appended to the summary CSV, labelled with the same source. The summary names every file written, including both CSV files; `--dry-run` lists them as `Would write` and writes nothing. A fixture is either the original list of works or an object `{"works": [...], "summary": {...}}` whose `summary` is optional.
 
 Output: a table of updated notes with old and new counts, then two lists: Scholar works with no note, and notes with no Scholar match. `--only NOTE` restricts the run.
 
-Risks and limits, stated plainly: Google Scholar has no API and blocks aggressive scraping. The tool runs the profile fetch once per invocation, refuses to run more than once per day unless `--force`, and uses no proxy pool. If Scholar refuses, the command exits non-zero, changes nothing, and `citations` can be edited by hand. Scraping Scholar is outside its terms of service; Alex accepts this for his own profile.
+Risks and limits, stated plainly: Google Scholar has no API and blocks aggressive scraping. The tool runs the profile fetch once per invocation, refuses to run more than once per day unless `--force` (a run counts if it wrote a row to either CSV), and uses no proxy pool. If Scholar refuses, the command exits non-zero, changes nothing, and `citations` can be edited by hand. Scraping Scholar is outside its terms of service; Alex accepts this for his own profile.
 
 ### `etal report citations`
 
@@ -386,6 +399,10 @@ Reproduces the Paper Citations sheet for `self` (or `--person "[[Name]]"`).
 - Columns: title, date, journal abbreviation, citations, first or co-first, senior or corresponding, peer reviewed, first-or-corresponding-and-peer-reviewed.
 - Per-stage totals: count, citations, first count, corresponding count. Grand total, plus the "first or corresponding peer reviewed" count and citation sum.
 - `--output md|csv`, `--format article,review` (default: everything except `abstract`), `--status published` (default: published and accepted), `--as-of` prints the oldest `citations_as_of` in the set so the reader knows how fresh the counts are.
+
+### `etal report summary`
+
+Prints the latest row of the summary CSV (latest `as_of`; on a tie, the last appended) as a Markdown table of the three metrics in both columns, followed by a biosketch line ready to paste: `cited more than 8,400 times (Google Scholar h-index: 32)`. Citations are rounded down to the hundred below the count, so a count that is already a round hundred drops to the next one and "more than" stays true; counts of 100 or fewer are printed exactly. `--as-of` adds the row's date and source to the Markdown. `--output csv` prints the row in the file's columns plus a `biosketch` column. With no summary recorded yet, it exits non-zero and says to run `etal sync scholar`.
 
 ### `etal report quarter 2026-Q3`
 
@@ -409,16 +426,17 @@ src/etal/
   vault.py          read a folder of notes into records; write frontmatter back preserving order and body
   schema.py         dataclasses for Publication, Presentation, Honor, Journal, Conference, Person, Award; validation rules; inheritance of defaults
   people.py         alias index; resolve printed names to people; derive authorship flags
-  sync/scholar.py   fetch, match, update, history
+  sync/scholar.py   fetch, summary parsing, match, update, history and summary CSVs
   reports/citations.py
+  reports/summary.py
   reports/quarter.py
   render.py         Markdown and CSV table helpers; the NLM citation line
 tests/
   fixtures/vault/   a small vault covering every type and edge case (month-only date, co-first, preprint + published pair, unmatched presenter, presentation overriding its event's location, conference note without frontmatter)
-  fixtures/scholar/ recorded profile responses
+  fixtures/scholar/ recorded profile responses, and a profile page trimmed to what scholarly and the summary parser read
 ```
 
-Dependencies: `python-frontmatter` or a thin wrapper over `PyYAML` that preserves key order (`ruamel.yaml` if round-trip fidelity proves necessary), `scholarly`, `click`, `rich` for tables. Python 3.12. Packaging with `pyproject.toml` and `uv`; tests with `pytest`.
+Dependencies: `python-frontmatter` or a thin wrapper over `PyYAML` that preserves key order (`ruamel.yaml` if round-trip fidelity proves necessary), `scholarly` (and `beautifulsoup4`, which it already uses, for the citation summary), `click`, `rich` for tables. Python 3.12. Packaging with `pyproject.toml` and `uv`; tests with `pytest`.
 
 Boundaries worth stating:
 
@@ -432,14 +450,14 @@ Boundaries worth stating:
 - Validation failures stop the command before any write. The message names the path and field and the accepted values.
 - A network failure in sync leaves every note untouched and exits non-zero with the underlying error.
 - A note whose frontmatter cannot be parsed as YAML is reported and skipped by `validate` and blocks writer commands.
-- The history CSV is appended atomically (write to a temp file, then rename) so an interrupted run cannot truncate it.
+- The history and summary CSVs are appended atomically (write to a temp file, then rename) so an interrupted run cannot truncate it.
 - Writer commands print a one-line summary per changed file. With `--dry-run`, they print the same summary and change nothing.
 
 ## Testing
 
 - Unit tests for name matching, flag derivation, default inheritance, date parsing (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`), title normalization, and the NLM citation line.
 - Round-trip tests: read a fixture note, write it back with one property changed, assert the body and every other property are byte-identical.
-- Sync tests against recorded Scholar responses, including an unmatched work and a title that differs only in punctuation.
+- Sync tests against recorded Scholar responses, including an unmatched work and a title that differs only in punctuation. The summary parser is tested against a saved profile page, and `fetch()` is run against that page with `scholarly`'s page loader replaced, to show the summary adds no request.
 - Report tests compare rendered output to golden files for the fixture vault, including the quarter note.
 - No test touches the network.
 

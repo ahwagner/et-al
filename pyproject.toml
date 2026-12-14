@@ -8,6 +8,7 @@ dependencies = [
     "rich>=13",
     "scholarly>=1.7",
     "bibtexparser>=1.4,<2",  # scholarly 1.7 imports the 1.x API (bibtexparser.bibdatabase) but does not cap it
+    "beautifulsoup4>=4.9",  # parses the profile's citation summary; also a scholarly dependency
 ]
 
 [project.scripts]
