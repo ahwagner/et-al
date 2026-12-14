@@ -16,3 +16,4 @@ folders:                 # defaults shown; override only if the vault moves them
   awards: Awards
   people: People
   history: Outputs/citation-history.csv
+  summary: Outputs/citation-summary.csv

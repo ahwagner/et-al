@@ -96,12 +96,14 @@ Once `etal` is installed:
 
 1. `etal init` in the vault, then `etal validate`. Fix what it lists.
 2. `etal report citations --output csv` and compare to the Paper Citations sheet: per stage 7, 15, and 26 papers with 561, 3432, and 3075 citations; grand total 48 and 7068; "first or corresponding peer reviewed" 21 and 3806. Compare the per-paper flag columns row by row. A flag that differs means a `co_first`, `corresponding`, `senior`, `peer_reviewed`, or `stage` value to correct, or a sheet error to report to Alex. Record which.
-3. `etal sync scholar`. Review the two unmatched lists it prints and add `scholar_id` by hand where the title differs.
+3. `etal sync scholar`. Review the two unmatched lists it prints and add `scholar_id` by hand where the title differs. Check the row it appended to `Outputs/citation-summary.csv` against the profile's "Cited by" box; `etal report summary` prints it.
 4. `etal report quarter 2026-Q3 --stdout` and compare to the hand-written `Outputs/2026-Q3 outputs.md`. Differences are either missing properties in the notes or a report bug to raise in the `et-al` repository.
 
 ## A8. Commit
 
 Follow `System/procedures/git.md`: name the files, link check first, one commit per batch, subject in the vault's format ("Ad hoc YYYY-MM-DD: et-al import, Paper Citations sheet, publications"). Do not commit the queue entry's working notes; the queue is where they go.
+
+After every `etal sync scholar`, not only during the import, commit `Outputs/citation-history.csv` and `Outputs/citation-summary.csv` together with the publication notes the sync rewrote. The CSV files are append-only and are the only record of past counts and of the h-index over time.
 
 ## A9. Order of work for any source
 

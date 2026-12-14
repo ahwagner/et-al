@@ -12,6 +12,7 @@ from etal import __version__, init_vault, schema
 from etal.config import Config, ConfigError, find_vault, load_config, parse_wikilink
 from etal.reports import citations as citations_report
 from etal.reports import quarter as quarter_report
+from etal.reports import summary as summary_report
 from etal.sync import scholar as scholar_sync
 from etal.vault import exists, write_text
 
@@ -158,6 +159,25 @@ def quarter_cmd(ctx, quarter_label, lookback, to_stdout, dry_run):
     click.echo(text, nl=False)
 
 
+@report.command("summary")
+@click.option("--output", "output", type=click.Choice(["md", "csv"]), default="md", show_default=True)
+@click.option("--as-of", "as_of", is_flag=True, help="Add the sync date and source to the Markdown.")
+@click.pass_context
+def summary_cmd(ctx, output, as_of):
+    """The latest Google Scholar citation summary and a biosketch line."""
+    config, _ = run_validation(_vault_from(ctx))
+    path = config.summary_path
+    shown = path.relative_to(config.root).as_posix() if path.is_relative_to(config.root) else str(path)
+    try:
+        row = summary_report.latest(path)
+    except ValueError as exc:
+        raise click.ClickException(str(exc))
+    if row is None:
+        raise click.ClickException(f"{shown}: no citation summary yet; run `etal sync scholar`")
+    text = summary_report.render_csv(row) if output == "csv" else summary_report.render_markdown(row, as_of)
+    click.echo(text, nl=False)
+
+
 @main.group()
 def sync():
     """Pull data from outside the vault into the notes."""
@@ -169,7 +189,7 @@ def sync():
 @click.option("--dry-run", is_flag=True, help="Show what would change without writing.")
 @click.pass_context
 def scholar_cmd(ctx, only, force, dry_run):
-    """Update citation counts and Scholar ids from your Google Scholar profile."""
+    """Update citation counts and Scholar ids, and record the citation summary, from your Google Scholar profile."""
     fixture = os.environ.get("ETAL_SCHOLAR_FIXTURE")
     if fixture:
         click.echo(f"Reading Scholar works from fixture {fixture}")
@@ -178,19 +198,21 @@ def scholar_cmd(ctx, only, force, dry_run):
     if only is not None and only not in names:
         raise click.ClickException(f"no publication note named {only!r}")
     as_of = today()
-    if not force and scholar_sync.last_sync_date(config.history_path) == as_of:
+    if not force and scholar_sync.last_sync_date(config.history_path, config.summary_path) == as_of:
         click.echo("already synced today; use --force")
         sys.exit(2)
     try:
-        works = scholar_sync.works_from_json(Path(fixture)) if fixture else scholar_sync.fetch(config.scholar_profile)
+        profile = scholar_sync.profile_from_json(Path(fixture)) if fixture else scholar_sync.fetch(config.scholar_profile)
     except scholar_sync.FetchError as exc:
         click.echo(str(exc))
         sys.exit(2)
-    result = scholar_sync.match(works, data.publications)
+    if profile.summary is None:
+        click.echo(f"Warning: citation summary not recorded: {profile.summary_problem}")
+    result = scholar_sync.match(profile.works, data.publications)
     if only is not None:
         result = scholar_sync.only(result, only)
     source = scholar_sync.fixture_source(Path(fixture)) if fixture else scholar_sync.SCHOLAR_SOURCE
-    changes = scholar_sync.apply(data, result, as_of, dry_run, source=source)
+    changes = scholar_sync.apply(data, result, as_of, dry_run, source=source, summary=profile.summary)
 
     if changes:
         table = Table()
@@ -211,7 +233,7 @@ def scholar_cmd(ctx, only, force, dry_run):
         Console(file=buffer, width=240, color_system=None, force_terminal=False).print(table)
         click.echo(buffer.getvalue(), nl=False)
     verb = "Would write" if dry_run else "Wrote"
-    for path in scholar_sync.files_written(data, result):
+    for path in scholar_sync.files_written(data, result, profile.summary):
         shown = path.relative_to(config.root).as_posix() if path.is_relative_to(config.root) else str(path)
         click.echo(f"{verb} {shown}")
     refreshed = len(result.matched) - len(changes)
